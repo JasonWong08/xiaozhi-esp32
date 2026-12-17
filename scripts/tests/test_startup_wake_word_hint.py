@@ -293,6 +293,7 @@ class StartupWakeWordHintTests(unittest.TestCase):
                 return 0;
             }
             enum DeviceState { kDeviceStateIdle, kDeviceStateListening };
+            namespace I18n { const char* Text(const char* text) { return text; } }
             namespace Lang::Strings { const char* WAKE_WORD_HINT = ENGLISH_TEMPLATE; }
             class AudioService {
             public:
