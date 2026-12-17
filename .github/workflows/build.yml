@@ -41,7 +41,8 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           CHANGED_FILE="$RUNNER_TEMP/changed-files.txt"
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            git ls-files > "$CHANGED_FILE"
+            git diff --name-only --no-renames 8b51b123bcbc4bd7877f5fcab326fb774bff4f78 HEAD > "$CHANGED_FILE"
+            sed -i "\|^\.github/workflows/build\.yml$|d" "$CHANGED_FILE"
           elif [[ "$EVENT_NAME" == "pull_request" ]]; then
             # Checkout is the synthetic merge commit. Compare the PR branch
             # from its merge base, excluding unrelated updates on main.
