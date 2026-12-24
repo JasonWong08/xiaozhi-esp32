@@ -40,7 +40,10 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           CHANGED_FILE="$RUNNER_TEMP/changed-files.txt"
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" == "refs/heads/ci/petoi-bittle-ai-c3-v3" ]]; then
+            git diff --name-only --no-renames caf76ef1b4d2f449da0a525ee3cacde3b103c429 HEAD > "$CHANGED_FILE"
+            sed -i '/^\.github\/workflows\/build\.yml$/d' "$CHANGED_FILE"
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             git ls-files > "$CHANGED_FILE"
           elif [[ "$EVENT_NAME" == "pull_request" ]]; then
             # Checkout is the synthetic merge commit. Compare the PR branch
@@ -63,6 +66,9 @@ jobs:
 
           # Keep the full manual matrix out of environment variables.
           python scripts/build.py --select-changed < "$CHANGED_FILE" > "$RUNNER_TEMP/variants.json"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" == "refs/heads/ci/petoi-bittle-ai-c3-v3" ]]; then
+            python -c 'import copy,json,sys; p=sys.argv[1]; rows=json.load(open(p)); name="petoi-bittle-ai-c3"; extra=copy.deepcopy(next(v for v in rows if v["name"]==name)); extra.update(ci_name=name+"-zh-cn",petoi_zh=True); [v.update(petoi_zh=True) for v in rows if v["name"] in (name+"-resource-debug",name+"-locale-english-check")]; rows.append(extra); open(p,"w").write(json.dumps(rows))' "$RUNNER_TEMP/variants.json"
+          fi
           {
             printf 'variants='
             cat "$RUNNER_TEMP/variants.json"
@@ -88,12 +94,16 @@ jobs:
         env:
           BOARD: ${{ matrix.board }}
           VARIANT: ${{ matrix.name }}
+          PETOI_ZH: ${{ matrix.petoi_zh }}
           BUILD_OPTIONS_JSON: ${{ toJSON(matrix.ci_build_options) }}
         run: |
           source "$IDF_PATH/export.sh"
           OPTIONS=()
           if [[ "$BUILD_OPTIONS_JSON" != "null" && -n "$BUILD_OPTIONS_JSON" ]]; then
             OPTIONS+=(--build-options-json "$BUILD_OPTIONS_JSON")
+          fi
+          if [[ "$PETOI_ZH" == "true" ]]; then
+            OPTIONS+=(--language zh-CN --wake-word nihaoxiaozhi)
           fi
           python scripts/build.py "$BOARD" --name "$VARIANT" "${OPTIONS[@]}"
 
