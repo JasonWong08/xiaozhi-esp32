@@ -57,7 +57,8 @@ struct Protocol {
     void SendStartListening(int){++listen_requests;}
     std::function<void(Packet)> audio;
     void OnIncomingAudio(std::function<void(Packet)> fn){audio=fn;}
-    bool IsAudioChannelOpened(){return false;}
+    bool open=true;
+    bool IsAudioChannelOpened(){return open;}
     void CloseAudioChannel(){}
     void send(int n){audio(std::make_unique<AudioStreamPacket>(AudioStreamPacket{n}));}
 } proto;
@@ -193,6 +194,21 @@ int main(){
     a.json("start"); a.drain();
     a.ResetProtocol(); a.json("stop"); a.drain();
     assert(!a.protocol_ && a.device_state_==kDeviceStateIdle);
+    a.protocol_={&proto, [](Protocol*){}};
+    // A close event can race with work already scheduled on the main task.
+    proto.open=true;
+    a.json("start");
+    proto.open=false; a.CancelTts(); a.drain();
+    assert(a.device_state_==kDeviceStateIdle);
+    a.json("start"); a.drain();
+    assert(a.device_state_==kDeviceStateIdle);
+    proto.open=true; a.json("start"); a.drain();
+    assert(a.device_state_==kDeviceStateSpeaking);
+    a.listening_mode_=kListeningModeAutoStop;
+    a.json("stop");
+    proto.open=false; a.CancelTts(); a.drain();
+    assert(a.device_state_==kDeviceStateSpeaking); // channel-close callback owns Idle
+
 }
 """
         # In the original implementation the later state event cleared frames
